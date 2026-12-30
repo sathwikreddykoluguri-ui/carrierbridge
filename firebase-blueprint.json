@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account profile, preferences, and career onboarding metadata owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "User email address isolated to owner-only reads."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Display name shown in dashboard greetings."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Optional https avatar URL from Google Sign-In or profile."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["password", "google.com", "other"],
+          "description": "Primary sign-in provider recorded on creation."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Mirror of Firebase Auth email verification status for UI awareness."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether the user completed initial CareerBridge onboarding."
+        },
+        "educationLevel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "degree": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "graduationYear": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "status": {
+          "type": "string",
+          "enum": ["student", "graduate", "employed", "career_switcher", "other"]
+        },
+        "experienceLevel": {
+          "type": "string",
+          "enum": ["none", "intern", "junior", "mid"]
+        },
+        "weeklyHours": {
+          "type": "number"
+        },
+        "learningStyle": {
+          "type": "string",
+          "enum": ["video", "reading", "hands-on", "mixed"]
+        },
+        "targetDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "primaryCareerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "secondaryCareerIds": {
+          "type": "array"
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "resumeFileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "resumeParsedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "settings": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "authProvider",
+        "emailVerified",
+        "onboardingCompleted",
+        "educationLevel",
+        "degree",
+        "graduationYear",
+        "status",
+        "experienceLevel",
+        "weeklyHours",
+        "learningStyle",
+        "targetDate",
+        "primaryCareerId",
+        "secondaryCareerIds",
+        "bio",
+        "settings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserWorkspaceDoc": {
+      "title": "UserWorkspaceDoc",
+      "description": "Owner-isolated CareerBridge workspace slice storing structured skills, projects, certifications, evidence, roadmap, assessments, interviews, job analyses, readiness history, activity log, achievements, or coach context.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sliceKey": {
+          "type": "string",
+          "enum": [
+            "skills",
+            "projects",
+            "certifications",
+            "evidence",
+            "roadmap",
+            "customCareers",
+            "assessments",
+            "interviews",
+            "jobAnalyses",
+            "twinEvents",
+            "readinessHistory",
+            "activityLog",
+            "gapExplanations",
+            "coach",
+            "resources",
+            "careerSelection"
+          ]
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "data": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sliceKey", "schemaVersion", "data", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private authenticated user account profile and settings document. Strictly owner-only read/write/delete."
+    },
+    "/users/{userId}/workspaceData/{docId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceDoc" },
+      "description": "Per-user structured CareerBridge workspace slices (skills, projects, roadmap, assessments, etc.). Strictly owner-only."
+    }
+  }
+}

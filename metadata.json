@@ -1,0 +1,6 @@
+{
+  "name": "CareerBridge",
+  "description": "AI-powered career readiness, skill-gap intelligence, adaptive learning roadmap, and employability platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

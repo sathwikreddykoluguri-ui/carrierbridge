@@ -1,0 +1,315 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidPhotoUrl(data) {
+      return !('photoURL' in data)
+        || (data.photoURL is string
+          && data.photoURL.size() <= 1000
+          && (data.photoURL.size() == 0 || data.photoURL.matches('^https://.*')));
+    }
+
+    function isValidUserSettings(s) {
+      return s is map
+        && s.keys().hasAll([
+          'reduceMotion',
+          'gamificationEnabled',
+          'portfolioDefaultVisibility',
+          'resumeAiConsentGiven',
+          'weeklyGoalTasks',
+          'emailNotifications',
+          'weeklyDigest',
+          'marketingEmails',
+          'profileVisibility',
+          'shareAnonymousAnalytics'
+        ])
+        && s.keys().hasOnly([
+          'reduceMotion',
+          'gamificationEnabled',
+          'portfolioDefaultVisibility',
+          'resumeAiConsentGiven',
+          'weeklyGoalTasks',
+          'emailNotifications',
+          'weeklyDigest',
+          'marketingEmails',
+          'profileVisibility',
+          'shareAnonymousAnalytics'
+        ])
+        && s.reduceMotion is bool
+        && s.gamificationEnabled is bool
+        && s.portfolioDefaultVisibility in ['public', 'private']
+        && s.resumeAiConsentGiven is bool
+        && s.weeklyGoalTasks is number
+        && s.weeklyGoalTasks >= 1
+        && s.weeklyGoalTasks <= 20
+        && s.emailNotifications is bool
+        && s.weeklyDigest is bool
+        && s.marketingEmails is bool
+        && s.profileVisibility in ['private', 'link_only']
+        && s.shareAnonymousAnalytics is bool;
+    }
+
+    function isValidSecondaryCareers(listVal) {
+      return listVal is list
+        && listVal.size() <= 3
+        && (listVal.size() < 1 || (listVal[0] is string && listVal[0].size() <= 128))
+        && (listVal.size() < 2 || (listVal[1] is string && listVal[1].size() <= 128))
+        && (listVal.size() < 3 || (listVal[2] is string && listVal[2].size() <= 128));
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'fullName',
+          'authProvider',
+          'emailVerified',
+          'onboardingCompleted',
+          'educationLevel',
+          'degree',
+          'graduationYear',
+          'status',
+          'experienceLevel',
+          'weeklyHours',
+          'learningStyle',
+          'targetDate',
+          'primaryCareerId',
+          'secondaryCareerIds',
+          'bio',
+          'settings',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'fullName',
+          'photoURL',
+          'authProvider',
+          'emailVerified',
+          'onboardingCompleted',
+          'educationLevel',
+          'degree',
+          'graduationYear',
+          'status',
+          'experienceLevel',
+          'weeklyHours',
+          'learningStyle',
+          'targetDate',
+          'primaryCareerId',
+          'secondaryCareerIds',
+          'bio',
+          'resumeFileName',
+          'resumeParsedAt',
+          'settings',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email == request.auth.token.email
+        && data.fullName is string
+        && data.fullName.size() <= 120
+        && isValidPhotoUrl(data)
+        && data.authProvider in ['password', 'google.com', 'other']
+        && data.emailVerified is bool
+        && data.emailVerified == (request.auth.token.email_verified == true)
+        && data.onboardingCompleted is bool
+        && data.educationLevel is string
+        && data.educationLevel.size() <= 120
+        && data.degree is string
+        && data.degree.size() <= 160
+        && data.graduationYear is string
+        && data.graduationYear.size() <= 16
+        && data.status in ['student', 'graduate', 'employed', 'career_switcher', 'other']
+        && data.experienceLevel in ['none', 'intern', 'junior', 'mid']
+        && data.weeklyHours is number
+        && data.weeklyHours >= 1
+        && data.weeklyHours <= 60
+        && data.learningStyle in ['video', 'reading', 'hands-on', 'mixed']
+        && data.targetDate is string
+        && data.targetDate.size() <= 32
+        && data.primaryCareerId is string
+        && isValidId(data.primaryCareerId)
+        && isValidSecondaryCareers(data.secondaryCareerIds)
+        && data.bio is string
+        && data.bio.size() <= 1000
+        && isValidOptionalString(data, 'resumeFileName', 200)
+        && isValidOptionalString(data, 'resumeParsedAt', 64)
+        && isValidUserSettings(data.settings)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isAllowedSliceKey(docId) {
+      return docId in [
+        'skills',
+        'projects',
+        'certifications',
+        'evidence',
+        'roadmap',
+        'customCareers',
+        'assessments',
+        'interviews',
+        'jobAnalyses',
+        'twinEvents',
+        'readinessHistory',
+        'activityLog',
+        'gapExplanations',
+        'coach',
+        'resources',
+        'careerSelection'
+      ];
+    }
+
+    function isValidWorkspaceDoc(data, userId, docId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'sliceKey',
+          'schemaVersion',
+          'data',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'sliceKey',
+          'schemaVersion',
+          'data',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.sliceKey is string
+        && data.sliceKey == docId
+        && isAllowedSliceKey(data.sliceKey)
+        && data.schemaVersion is number
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && data.data is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Strict PII isolation: owner-only, NO directory listing allowed
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().authProvider == existing().authProvider
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile & onboarding details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName',
+            'photoURL',
+            'onboardingCompleted',
+            'educationLevel',
+            'degree',
+            'graduationYear',
+            'status',
+            'experienceLevel',
+            'weeklyHours',
+            'learningStyle',
+            'targetDate',
+            'primaryCareerId',
+            'secondaryCareerIds',
+            'bio',
+            'resumeFileName',
+            'resumeParsedAt',
+            'updatedAt'
+          ]) ||
+          // Action: Update account, notification & privacy settings
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'settings',
+            'updatedAt'
+          ]) ||
+          // Action: Sync Firebase Auth email verification state
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'emailVerified',
+            'email',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Owner-isolated structured workspace slices
+      match /workspaceData/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidWorkspaceDoc(incoming(), userId, docId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidWorkspaceDoc(incoming(), userId, docId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().sliceKey == existing().sliceKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'schemaVersion',
+            'data',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+      }
+    }
+  }
+}
